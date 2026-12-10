@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>考勤打卡</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --border: #e5e7eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 420px;
+    }
+    .brand {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .brand h1 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      font-weight: 700;
+    }
+    .brand p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    .clock {
+      text-align: center;
+      padding: 14px;
+      background: #f9fafb;
+      border: 1px solid #f0f0f0;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .clock .time {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #111827;
+      font-variant-numeric: tabular-nums;
+    }
+    .clock .date {
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .field { margin-bottom: 16px; }
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input[type="text"]:focus {
+      border-color: #93c5fd;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+    .btn {
+      width: 100%;
+      padding: 13px 18px;
+      font-size: 16px;
+      font-weight: 600;
+      color: #fff;
+      background: var(--primary);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s;
+    }
+    .btn:hover { background: var(--primary-dark); }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled {
+      background: #9ca3af;
+      cursor: not-allowed;
+    }
+    .status {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      min-height: 20px;
+      display: none;
+      line-height: 1.6;
+    }
+    .status.show { display: block; }
+    .status.ok { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+    .status.err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .status.warn { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+    .meta {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid #f0f0f0;
+      font-size: 12px;
+      color: #9ca3af;
+      line-height: 1.8;
+    }
+    .meta span { color: #6b7280; }
+    .foot {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 12px;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand">
+      <h1>考勤打卡</h1>
+      <p>请输入姓名完成当日考勤打卡</p>
+    </div>
+
+    <div class="card">
+      <div class="clock">
+        <div class="time" id="clockTime">--:--:--</div>
+        <div class="date" id="clockDate">----/--/--</div>
+      </div>
+
+      <div class="field">
+        <label for="nameInput">姓名</label>
+        <input type="text" id="nameInput" placeholder="请输入您的姓名" maxlength="30" autocomplete="name">
+      </div>
+
+      <button class="btn" id="punchBtn">打 卡</button>
+
+      <div class="status" id="statusBox"></div>
+
+      <div class="meta">
+        <div>考勤日期：<span id="metaDate">--</span></div>
+        <div>打卡时段：<span id="metaWindow">--</span></div>
+        <div>页面状态：<span id="metaToken">检查中...</span></div>
+      </div>
+    </div>
+
+    <div class="foot">打卡数据将保存到本机考勤记录中</div>
+  </div>
+
+  <script>
+    var RECORD_KEY = 'attendance_records_v1';
+    var SETTINGS_KEY = 'attendance_settings_v1';
+    var QR_KEY = 'attendance_qr_v1';
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    function todayStr() {
+      var d = new Date();
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+
+    function timeStr(d) {
+      return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    }
+
+    function loadJson(key, fallback) {
+      try {
+        var raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        return JSON.parse(raw);
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function saveJson(key, value) {
+      localStorage.setItem(key, JSON.stringify(value));
+    }
+
+    function loadRecords() {
+      var list = loadJson(RECORD_KEY, []);
+      return Array.isArray(list) ? list : [];
+    }
+
+    function saveRecords(list) {
+      saveJson(RECORD_KEY, list);
+    }
+
+    function loadSettings() {
+      var s = loadJson(SETTINGS_KEY, null);
+      if (!s || typeof s !== 'object') {
+        return { date: todayStr(), start: '08:30', end: '09:00' };
+      }
+      return {
+        date: s.date || todayStr(),
+        start: s.start || '08:30',
+        end: s.end || '09:00'
+      };
+    }
+
+    function toMinutes(t) {
+      if (!t || t.indexOf(':') === -1) return null;
+      var parts = t.split(':');
+      return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+    }
+
+    function statusForTime(time, settings) {
+      var t = toMinutes(time.slice(0, 5));
+      var s = toMinutes(settings.start);
+      var e = toMinutes(settings.end);
+      if (s === null || e === null) return { key: 'ok', label: '正常' };
+      if (t < s) return { key: 'early', label: '未开始' };
+      if (t <= e) return { key: 'ok', label: '正常' };
+      return { key: 'late', label: '迟到' };
+    }
+
+    function isWithinWindow(now, settings) {
+      var t = now.getHours() * 60 + now.getMinutes();
+      var s = toMinutes(settings.start);
+      var e = toMinutes(settings.end);
+      if (s === null || e === null) return { ok: true, reason: '' };
+      if (s <= e) {
+        if (t < s) return { ok: false, reason: '未到打卡时间（' + settings.start + ' 开始）' };
+        if (t > e) return { ok: false, reason: '已超过打卡截止时间（' + settings.end + ' 截止）' };
+        return { ok: true, reason: '' };
+      }
+      var inWindow = t >= s || t <= e;
+      if (!inWindow) return { ok: false, reason: '当前不在打卡时段内（' + settings.start + ' - ' + settings.end + '）' };
+      return { ok: true, reason: '' };
+    }
+
+    function showStatus(msg, type) {
+      var el = document.getElementById('statusBox');
+      el.textContent = msg;
+      el.className = 'status show ' + (type || '');
+    }
+
+    function getTokenFromUrl() {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        return params.get('token') || '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function validateToken() {
+      var urlToken = getTokenFromUrl();
+      var qr = loadJson(QR_KEY, null);
+      if (!urlToken) {
+        return { ok: false, reason: '缺少打卡二维码信息，请重新扫码。' };
+      }
+      if (!qr || typeof qr !== 'object') {
+        return { ok: false, reason: '未找到有效的打卡二维码，请联系管理员刷新二维码。' };
+      }
+      if (!qr.token || !qr.expiresAt) {
+        return { ok: false, reason: '打卡二维码数据无效，请联系管理员刷新二维码。' };
+      }
+      if (Date.now() > Number(qr.expiresAt)) {
+        return { ok: false, reason: '该二维码已过期（每24小时更新），请联系管理员获取最新二维码。' };
+      }
+      if (urlToken !== qr.token) {
+        return { ok: false, reason: '二维码无效或已更新，请使用最新二维码扫码。' };
+      }
+      return { ok: true, reason: '二维码有效' };
+    }
+
+    function updateMeta() {
+      var settings = loadSettings();
+      document.getElementById('metaDate').textContent = settings.date || todayStr();
+      document.getElementById('metaWindow').textContent = (settings.start && settings.end) ? (settings.start + ' - ' + settings.end) : '不限制';
+      var tokenCheck = validateToken();
+      var tokenEl = document.getElementById('metaToken');
+      tokenEl.textContent = tokenCheck.ok ? '二维码有效' : '二维码无效';
+      tokenEl.style.color = tokenCheck.ok ? '#16a34a' : '#dc2626';
+      return tokenCheck;
+    }
+
+    function punch() {
+      var nameInput = document.getElementById('nameInput');
+      var name = nameInput.value.trim();
+      if (!name) {
+        showStatus('请输入姓名后再打卡。', 'err');
+        nameInput.focus();
+        return;
+      }
+
+      var tokenCheck = validateToken();
+      if (!tokenCheck.ok) {
+        showStatus(tokenCheck.reason, 'err');
+        return;
+      }
+
+      var settings = loadSettings();
+      var now = new Date();
+      var recordDate = settings.date || todayStr();
+      var today = todayStr();
+
+      if (recordDate !== today) {
+        showStatus('考勤日期（' + recordDate + '）不是今天，请联系管理员确认设置。', 'err');
+        return;
+      }
+
+      var windowCheck = isWithinWindow(now, settings);
+      if (!windowCheck.ok) {
+        showStatus(windowCheck.reason, 'err');
+        return;
+      }
+
+      var records = loadRecords();
+      for (var i = 0; i < records.length; i++) {
+        if (records[i].name === name && records[i].date === recordDate) {
+          showStatus('“' + name + '”今日已打卡（' + records[i].time + '），无需重复打卡。', 'warn');
+          return;
+        }
+      }
+
+      var t = timeStr(now);
+      var st = statusForTime(t, settings);
+      records.push({
+        id: String(Date.now()) + '_' + Math.random().toString(36).slice(2, 8),
+        name: name,
+        date: recordDate,
+        time: t,
+        source: 'qr'
+      });
+      saveRecords(records);
+
+      if (st.key === 'late') {
+        showStatus('打卡成功：' + name + ' ' + recordDate + ' ' + t + '（迟到）', 'warn');
+      } else {
+        showStatus('打卡成功：' + name + ' ' + recordDate + ' ' + t + '（正常）', 'ok');
+      }
+      nameInput.value = '';
+      nameInput.focus();
+    }
+
+    function tickClock() {
+      var now = new Date();
+      document.getElementById('clockTime').textContent = timeStr(now);
+      document.getElementById('clockDate').textContent = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日';
+    }
+
+    function init() {
+      tickClock();
+      setInterval(tickClock, 1000);
+      updateMeta();
+      setInterval(updateMeta, 30000);
+      document.getElementById('punchBtn').addEventListener('click', punch);
+      document.getElementById('nameInput').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') punch();
+      });
+
+      var tokenCheck = validateToken();
+      if (!tokenCheck.ok) {
+        showStatus(tokenCheck.reason, 'err');
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,819 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>考勤打卡</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --border: #e5e7eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 980px;
+      margin: 32px auto;
+      padding: 0 20px;
+    }
+    header {
+      margin-bottom: 24px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .card h2 {
+      margin: 0 0 16px;
+      font-size: 16px;
+      font-weight: 600;
+      color: #111827;
+    }
+    .field {
+      margin-bottom: 14px;
+    }
+    .field:last-child { margin-bottom: 0; }
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    input[type="text"],
+    input[type="time"],
+    input[type="date"] {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 14px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      outline: none;
+      background: #fff;
+      color: var(--text);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input:focus {
+      border-color: #93c5fd;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+    }
+    .row .field { flex: 1; }
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button {
+      padding: 10px 18px;
+      font-size: 14px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s, transform 0.02s;
+    }
+    button:active { transform: translateY(1px); }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary {
+      background: #f3f4f6;
+      color: #374151;
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: #e5e7eb; }
+    .btn-danger {
+      background: #fff;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+    .btn-danger:hover { background: #fef2f2; }
+    .status {
+      margin-top: 12px;
+      font-size: 13px;
+      min-height: 20px;
+      color: var(--muted);
+    }
+    .status.ok { color: var(--success); }
+    .status.err { color: var(--danger); }
+    .status.warn { color: var(--warn); }
+    .meta {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      background: #f9fafb;
+      border-radius: 6px;
+      border: 1px solid #f0f0f0;
+    }
+    .meta span strong { color: var(--text); font-weight: 600; }
+    .qr-wrap {
+      display: flex;
+      gap: 18px;
+      align-items: flex-start;
+    }
+    .qr-box {
+      width: 180px;
+      min-width: 180px;
+      height: 180px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+    }
+    .qr-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .qr-meta { flex: 1; min-width: 0; }
+    .qr-tip { margin: 0 0 10px; font-size: 13px; color: var(--muted); line-height: 1.7; }
+    .qr-line { margin: 0 0 6px; font-size: 13px; color: var(--muted); word-break: break-all; }
+    .qr-line strong { color: var(--text); font-weight: 600; }
+    .qr-link-line a { color: var(--primary); text-decoration: none; }
+    .qr-link-line a:hover { text-decoration: underline; }
+    @media (max-width: 760px) {
+      .qr-wrap { flex-direction: column; align-items: center; }
+      .qr-meta { width: 100%; }
+    }
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: none;
+      background: #fafafa;
+      border-bottom: 1px solid #d1d5db;
+    }
+    tbody tr:hover { background: #f9fafb; }
+    .empty {
+      text-align: center;
+      color: #9ca3af;
+      padding: 28px 12px;
+      font-size: 13px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-late { background: #fef3c7; color: #92400e; }
+    .badge-out { background: #fee2e2; color: #991b1b; }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .section-head h2 { margin: 0; }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+    .toolbar button { padding: 7px 14px; font-size: 13px; }
+    .count-pill {
+      font-size: 12px;
+      color: var(--muted);
+      background: #f3f4f6;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-left: 8px;
+      font-weight: 500;
+    }
+    footer {
+      margin-top: 28px;
+      text-align: center;
+      font-size: 12px;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>考勤打卡</h1>
+      <p class="subtitle">管理员端：设置打卡时段、展示每日打卡二维码、统计考勤记录</p>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>打卡设置</h2>
+        <div class="field">
+          <label for="workDate">考勤日期</label>
+          <input type="date" id="workDate">
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="startTime">开始时间</label>
+            <input type="time" id="startTime" value="08:30">
+          </div>
+          <div class="field">
+            <label for="endTime">截止时间</label>
+            <input type="time" id="endTime" value="09:00">
+          </div>
+        </div>
+        <p class="status" id="windowHint" style="margin-top:10px;"></p>
+      </div>
+
+      <div class="card">
+        <h2>员工打卡（扫码）</h2>
+        <div class="qr-wrap">
+          <div class="qr-box">
+            <img id="qrImage" alt="打卡二维码" />
+          </div>
+          <div class="qr-meta">
+            <p class="qr-tip">请员工使用手机扫码，进入个人打卡页面输入姓名完成打卡。</p>
+            <p class="qr-line">二维码有效期：<strong id="qrExpire">--</strong></p>
+            <p class="qr-line">下次自动更新：<strong id="qrNext">--</strong></p>
+            <p class="qr-line qr-link-line">打卡链接：<a id="qrLink" href="#" target="_blank" rel="noopener">--</a></p>
+            <div class="actions" style="margin-top:10px;">
+              <button class="btn-secondary" id="refreshQrBtn" type="button">刷新二维码</button>
+              <span style="font-size:13px;color:var(--muted);" id="nowClock"></span>
+            </div>
+            <p class="status" id="qrStatus"></p>
+          </div>
+        </div>
+        <p class="status" id="punchStatus" style="display:none;"></p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div class="section-head">
+        <h2>打卡记录<span class="count-pill" id="recordCount">0 条</span></h2>
+        <div class="toolbar">
+          <button class="btn-secondary" id="exportRecordsBtn">导出记录</button>
+          <button class="btn-danger" id="clearBtn">清空记录</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>序号</th>
+              <th>姓名</th>
+              <th>日期</th>
+              <th>打卡时间</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="recordBody">
+            <tr><td colspan="6" class="empty">暂无打卡记录</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-head">
+        <h2>考勤统计</h2>
+        <div class="toolbar">
+          <button class="btn-secondary" id="exportStatsBtn">导出统计</button>
+        </div>
+      </div>
+      <div class="meta" id="statsMeta">
+        <span>应打卡时段：<strong id="metaWindow">--</strong></span>
+        <span>打卡人数：<strong id="metaPeople">0</strong></span>
+        <span>正常：<strong id="metaOk">0</strong></span>
+        <span>迟到：<strong id="metaLate">0</strong></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>姓名</th>
+              <th>打卡次数</th>
+              <th>首次打卡</th>
+              <th>末次打卡</th>
+              <th>考勤结果</th>
+            </tr>
+          </thead>
+          <tbody id="statsBody">
+            <tr><td colspan="5" class="empty">暂无统计数据</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <footer>数据保存在当前浏览器本地；扫码打卡需让个人打卡页与本页处于同一站点/同一浏览器环境</footer>
+  </div>
+
+  <script>
+    var STORAGE_KEY = 'attendance_records_v1';
+    var SETTINGS_KEY = 'attendance_settings_v1';
+    var QR_KEY = 'attendance_qr_v1';
+    var QR_TTL_MS = 24 * 60 * 60 * 1000;
+    var PUNCH_PAGE = '个人考勤界面.html';
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    function todayStr() {
+      var d = new Date();
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    }
+
+    function timeStr(d) {
+      return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    }
+
+    function loadRecords() {
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        var list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveRecords(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function getSettings() {
+      return {
+        date: document.getElementById('workDate').value,
+        start: document.getElementById('startTime').value,
+        end: document.getElementById('endTime').value
+      };
+    }
+
+    function loadSettings() {
+      try {
+        var raw = localStorage.getItem(SETTINGS_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveSettings(settings) {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    }
+
+    function applySettingsToInputs() {
+      var s = loadSettings();
+      var dateInput = document.getElementById('workDate');
+      var startInput = document.getElementById('startTime');
+      var endInput = document.getElementById('endTime');
+      dateInput.value = (s && s.date) ? s.date : todayStr();
+      startInput.value = (s && s.start) ? s.start : '08:30';
+      endInput.value = (s && s.end) ? s.end : '09:00';
+      saveSettings(getSettings());
+    }
+
+    function persistSettings() {
+      saveSettings(getSettings());
+      updateWindowHint();
+      render();
+      refreshQrIfNeeded(false);
+    }
+
+    function toMinutes(t) {
+      if (!t || t.indexOf(':') === -1) return null;
+      var parts = t.split(':');
+      return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
+    }
+
+    function statusForTime(time, settings) {
+      var t = toMinutes(time.slice(0, 5));
+      var s = toMinutes(settings.start);
+      var e = toMinutes(settings.end);
+      if (s === null || e === null) return { key: 'ok', label: '已打卡', cls: 'badge-ok' };
+      if (t < s) return { key: 'early', label: '未开始', cls: 'badge-out' };
+      if (t <= e) return { key: 'ok', label: '正常', cls: 'badge-ok' };
+      return { key: 'late', label: '迟到', cls: 'badge-late' };
+    }
+
+    function isWithinWindow(now, settings) {
+      var t = now.getHours() * 60 + now.getMinutes();
+      var s = toMinutes(settings.start);
+      var e = toMinutes(settings.end);
+      if (s === null || e === null) return { ok: true, reason: '' };
+      if (s <= e) {
+        if (t < s) return { ok: false, reason: '未到打卡时间（' + settings.start + ' 开始）' };
+        if (t > e) return { ok: false, reason: '已超过打卡截止时间（' + settings.end + ' 截止）' };
+        return { ok: true, reason: '' };
+      }
+      var inWindow = t >= s || t <= e;
+      if (!inWindow) return { ok: false, reason: '当前不在打卡时段内（' + settings.start + ' - ' + settings.end + '）' };
+      return { ok: true, reason: '' };
+    }
+
+    function setStatus(msg, type) {
+      var el = document.getElementById('punchStatus');
+      el.textContent = msg;
+      el.className = 'status ' + (type || '');
+    }
+
+    function setQrStatus(msg, type) {
+      var el = document.getElementById('qrStatus');
+      el.textContent = msg || '';
+      el.className = 'status ' + (type || '');
+    }
+
+    function formatDateTime(ts) {
+      var d = new Date(ts);
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    }
+
+    function randomToken() {
+      if (window.crypto && crypto.getRandomValues) {
+        var arr = new Uint32Array(4);
+        crypto.getRandomValues(arr);
+        var out = [];
+        for (var i = 0; i < arr.length; i++) out.push(arr[i].toString(16));
+        return Date.now().toString(36) + '_' + out.join('');
+      }
+      return Date.now().toString(36) + '_' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    }
+
+    function loadQrState() {
+      try {
+        var raw = localStorage.getItem(QR_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveQrState(state) {
+      localStorage.setItem(QR_KEY, JSON.stringify(state));
+    }
+
+    function buildPunchUrl(token) {
+      var base = window.location.href.split('#')[0].split('?')[0];
+      var idx = base.lastIndexOf('/');
+      var root = idx >= 0 ? base.slice(0, idx + 1) : '';
+      return root + encodeURI(PUNCH_PAGE) + '?token=' + encodeURIComponent(token);
+    }
+
+    function isQrValid(state) {
+      return !!(state && state.token && state.expiresAt && Date.now() < Number(state.expiresAt) && state.url);
+    }
+
+    function renderQr(state) {
+      var img = document.getElementById('qrImage');
+      var link = document.getElementById('qrLink');
+      var expire = document.getElementById('qrExpire');
+      var next = document.getElementById('qrNext');
+      if (!state) return;
+      var qrApi = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=0&data=' + encodeURIComponent(state.url);
+      img.src = qrApi;
+      link.href = state.url;
+      link.textContent = state.url;
+      expire.textContent = formatDateTime(state.expiresAt);
+      next.textContent = formatDateTime(state.expiresAt);
+    }
+
+    function createQrState() {
+      var now = Date.now();
+      var token = randomToken();
+      return {
+        token: token,
+        createdAt: now,
+        expiresAt: now + QR_TTL_MS,
+        url: buildPunchUrl(token)
+      };
+    }
+
+    function refreshQrIfNeeded(force) {
+      var state = loadQrState();
+      if (force || !isQrValid(state)) {
+        state = createQrState();
+        saveQrState(state);
+        renderQr(state);
+        setQrStatus(force ? '二维码已刷新，有效期24小时。' : '已生成新的打卡二维码，有效期24小时。', 'ok');
+      } else {
+        state.url = buildPunchUrl(state.token);
+        saveQrState(state);
+        renderQr(state);
+        setQrStatus('当前二维码有效。', 'ok');
+      }
+      return state;
+    }
+
+    function updateWindowHint() {
+      var s = getSettings();
+      var hint = document.getElementById('windowHint');
+      var metaWindow = document.getElementById('metaWindow');
+      if (s.start && s.end) {
+        hint.textContent = '当前打卡时段：' + s.start + ' - ' + s.end + '（仅该时段内可打卡）';
+        metaWindow.textContent = s.start + ' - ' + s.end;
+      } else {
+        hint.textContent = '未设置完整时段，将不限制打卡时间。';
+        metaWindow.textContent = '不限制';
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function render() {
+      var records = loadRecords();
+      var settings = getSettings();
+      var body = document.getElementById('recordBody');
+      document.getElementById('recordCount').textContent = records.length + ' 条';
+
+      if (records.length === 0) {
+        body.innerHTML = '<tr><td colspan="6" class="empty">暂无打卡记录</td></tr>';
+      } else {
+        var rows = [];
+        for (var i = 0; i < records.length; i++) {
+          var r = records[i];
+          var st = statusForTime(r.time, settings);
+          rows.push('<tr>' +
+            '<td>' + (i + 1) + '</td>' +
+            '<td>' + escapeHtml(r.name) + '</td>' +
+            '<td>' + escapeHtml(r.date) + '</td>' +
+            '<td>' + escapeHtml(r.time) + '</td>' +
+            '<td><span class="badge ' + st.cls + '">' + st.label + '</span></td>' +
+            '<td><button class="btn-secondary" data-del="' + r.id + '" style="padding:4px 10px;font-size:12px;">删除</button></td>' +
+            '</tr>');
+        }
+        body.innerHTML = rows.join('');
+      }
+
+      renderStats(records, settings);
+    }
+
+    function renderStats(records, settings) {
+      var map = {};
+      var order = [];
+      for (var i = 0; i < records.length; i++) {
+        var r = records[i];
+        if (!map[r.name]) {
+          map[r.name] = { name: r.name, count: 0, first: r.time, last: r.time, firstDate: r.date, lastDate: r.date };
+          order.push(r.name);
+        }
+        var item = map[r.name];
+        item.count++;
+        if ((r.date + ' ' + r.time) < (item.firstDate + ' ' + item.first)) {
+          item.first = r.time;
+          item.firstDate = r.date;
+        }
+        if ((r.date + ' ' + r.time) >= (item.lastDate + ' ' + item.last)) {
+          item.last = r.time;
+          item.lastDate = r.date;
+        }
+      }
+
+      var statsBody = document.getElementById('statsBody');
+      if (order.length === 0) {
+        statsBody.innerHTML = '<tr><td colspan="5" class="empty">暂无统计数据</td></tr>';
+        document.getElementById('metaPeople').textContent = '0';
+        document.getElementById('metaOk').textContent = '0';
+        document.getElementById('metaLate').textContent = '0';
+        return;
+      }
+
+      var okCount = 0;
+      var lateCount = 0;
+      var rows = [];
+      for (var j = 0; j < order.length; j++) {
+        var s = map[order[j]];
+        var st = statusForTime(s.first, settings);
+        var resultLabel = st.label;
+        var resultCls = st.cls;
+        if (st.key === 'ok') okCount++;
+        if (st.key === 'late') lateCount++;
+        if (st.key === 'early') { resultLabel = '时段外'; resultCls = 'badge-out'; }
+        rows.push('<tr>' +
+          '<td>' + escapeHtml(s.name) + '</td>' +
+          '<td>' + s.count + '</td>' +
+          '<td>' + escapeHtml(s.first) + '</td>' +
+          '<td>' + escapeHtml(s.last) + '</td>' +
+          '<td><span class="badge ' + resultCls + '">' + resultLabel + '</span></td>' +
+          '</tr>');
+      }
+      statsBody.innerHTML = rows.join('');
+      document.getElementById('metaPeople').textContent = String(order.length);
+      document.getElementById('metaOk').textContent = String(okCount);
+      document.getElementById('metaLate').textContent = String(lateCount);
+    }
+
+
+
+    function clearRecords() {
+      var records = loadRecords();
+      if (records.length === 0) {
+        setStatus('当前没有可清空的记录。', 'warn');
+        return;
+      }
+      if (!confirm('确定清空全部打卡记录吗？此操作不可恢复。')) return;
+      saveRecords([]);
+      render();
+      setStatus('已清空全部打卡记录。', 'ok');
+    }
+
+    function deleteRecord(id) {
+      var records = loadRecords();
+      var next = [];
+      var removed = null;
+      for (var i = 0; i < records.length; i++) {
+        if (records[i].id === id) { removed = records[i]; continue; }
+        next.push(records[i]);
+      }
+      if (!removed) return;
+      saveRecords(next);
+      render();
+      setStatus('已删除记录：' + removed.name + ' ' + removed.time, 'ok');
+    }
+
+    function downloadCsv(filename, headers, rows) {
+      var lines = [];
+      lines.push(headers.join(','));
+      for (var i = 0; i < rows.length; i++) {
+        var line = [];
+        for (var j = 0; j < rows[i].length; j++) {
+          var cell = String(rows[i][j] == null ? '' : rows[i][j]);
+          line.push('"' + cell.replace(/"/g, '""') + '"');
+        }
+        lines.push(line.join(','));
+      }
+      var bom = '\uFEFF';
+      var blob = new Blob([bom + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportRecords() {
+      var records = loadRecords();
+      var settings = getSettings();
+      if (records.length === 0) {
+        setStatus('暂无记录可导出。', 'warn');
+        return;
+      }
+      var rows = [];
+      for (var i = 0; i < records.length; i++) {
+        var r = records[i];
+        var st = statusForTime(r.time, settings);
+        rows.push([i + 1, r.name, r.date, r.time, st.label]);
+      }
+      var name = '考勤打卡记录_' + (settings.date || todayStr()) + '.csv';
+      downloadCsv(name, ['序号', '姓名', '日期', '打卡时间', '状态'], rows);
+      setStatus('已导出打卡记录。', 'ok');
+    }
+
+    function exportStats() {
+      var records = loadRecords();
+      var settings = getSettings();
+      if (records.length === 0) {
+        setStatus('暂无统计可导出。', 'warn');
+        return;
+      }
+      var map = {};
+      var order = [];
+      for (var i = 0; i < records.length; i++) {
+        var r = records[i];
+        if (!map[r.name]) {
+          map[r.name] = { name: r.name, count: 0, first: r.time, last: r.time };
+          order.push(r.name);
+        }
+        map[r.name].count++;
+        if (r.time < map[r.name].first) map[r.name].first = r.time;
+        if (r.time > map[r.name].last) map[r.name].last = r.time;
+      }
+      var rows = [];
+      for (var j = 0; j < order.length; j++) {
+        var s = map[order[j]];
+        var st = statusForTime(s.first, settings);
+        var resultLabel = st.key === 'early' ? '时段外' : st.label;
+        rows.push([s.name, s.count, s.first, s.last, resultLabel]);
+      }
+      var name = '考勤统计_' + (settings.date || todayStr()) + '.csv';
+      downloadCsv(name, ['姓名', '打卡次数', '首次打卡', '末次打卡', '考勤结果'], rows);
+      setStatus('已导出考勤统计。', 'ok');
+    }
+
+    function tickClock() {
+      var now = new Date();
+      document.getElementById('nowClock').textContent = '当前时间：' + timeStr(now);
+    }
+
+    function bindEvents() {
+      document.getElementById('clearBtn').addEventListener('click', clearRecords);
+      document.getElementById('exportRecordsBtn').addEventListener('click', exportRecords);
+      document.getElementById('exportStatsBtn').addEventListener('click', exportStats);
+      document.getElementById('refreshQrBtn').addEventListener('click', function () { refreshQrIfNeeded(true); });
+      document.getElementById('startTime').addEventListener('change', persistSettings);
+      document.getElementById('endTime').addEventListener('change', persistSettings);
+      document.getElementById('workDate').addEventListener('change', persistSettings);
+      document.getElementById('recordBody').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-del]');
+        if (btn) deleteRecord(btn.getAttribute('data-del'));
+      });
+      window.addEventListener('storage', function (e) {
+        if (e.key === STORAGE_KEY || e.key === SETTINGS_KEY || e.key === QR_KEY) {
+          render();
+          updateWindowHint();
+          refreshQrIfNeeded(false);
+        }
+      });
+      window.addEventListener('focus', function () { render(); refreshQrIfNeeded(false); });
+    }
+
+    function init() {
+      applySettingsToInputs();
+      bindEvents();
+      updateWindowHint();
+      render();
+      refreshQrIfNeeded(false);
+      tickClock();
+      setInterval(tickClock, 1000);
+      setInterval(function () { refreshQrIfNeeded(false); }, 60000);
+    }
+
+    init();
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
