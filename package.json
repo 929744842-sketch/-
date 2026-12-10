@@ -1,0 +1,9 @@
+﻿{
+  "name": "attendance-checkin",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Attendance check-in server",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
